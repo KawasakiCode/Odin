@@ -55,7 +55,7 @@ src/core/              DOM-free port of the pipeline (runs in browser and Node)
   quality.ts           head pose / expression checks behind the photo warnings
   present.ts           port of odin_ui/backend/app.py's response building
 src/api.ts             browser glue: decode, MediaPipe, analyze()
-src/App.tsx …          the odin_ui React frontend, unchanged apart from api.ts
+src/App.tsx …          the React frontend (from odin_ui); overlay.ts draws on the photo, format.ts units/tones
 parity/                make_fixtures.py (Python) + parity.ts (Node); fixtures/ is SCUT data — never commit
 parity.html            dev-only browser landmark parity page
 scripts/               copy-wasm, browser-parity, smoke

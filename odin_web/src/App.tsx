@@ -1,43 +1,46 @@
 import { useEffect, useRef, useState } from 'react'
 import { analyze, getLandmarker } from './api'
+import { fmtIdeal, fmtSigned, fmtValue, kindTag, statusText, toneOf } from './format'
+import { drawDots, drawFocus } from './overlay'
 import { SAMPLES } from './samples'
-import type { AnalyzeResult, Averageness, RatioAngle } from './types'
+import type { AnalyzeResult, Averageness, ContribItem } from './types'
 
 type Sex = 'male' | 'female'
 
 const fmtScore = (v: number | null) => (v == null ? '—' : v.toFixed(1))
+const hasGeometry = (r: ContribItem | undefined) => !!(r && (r.lines.length || r.polygons.length))
 
-// Draw an arc between a ratio's measured line and its horizontal reference, plus
-// the degree label — so the user sees the actual angle that was measured.
-function drawAngle(ctx: CanvasRenderingContext2D, a: RatioAngle, canvasW: number) {
-  const [vx, vy] = a.vertex
-  const a1 = Math.atan2(a.p1[1] - vy, a.p1[0] - vx)
-  const a2 = Math.atan2(a.p2[1] - vy, a.p2[0] - vx)
-  let diff = a2 - a1
-  while (diff > Math.PI) diff -= 2 * Math.PI
-  while (diff < -Math.PI) diff += 2 * Math.PI
-  const r = Math.max(12, Math.round(canvasW / 26))
-  ctx.lineWidth = Math.max(1.5, Math.round(canvasW / 450))
-  ctx.strokeStyle = 'rgba(255, 214, 64, 0.98)'
-  ctx.beginPath()
-  ctx.arc(vx, vy, r, a1, a1 + diff, diff < 0)
-  ctx.stroke()
-  if (a.deg != null) {
-    const mid = a1 + diff / 2
-    const off = r + Math.round(canvasW / 55)
-    const lx = vx + Math.cos(mid) * off
-    const ly = vy + Math.sin(mid) * off
-    const fs = Math.max(12, Math.round(canvasW / 42))
-    ctx.font = `600 ${fs}px system-ui, sans-serif`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    const txt = `${a.deg}°`
-    ctx.lineWidth = Math.max(2, fs / 5)
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)'
-    ctx.strokeText(txt, lx, ly)
-    ctx.fillStyle = 'rgba(255, 214, 64, 1)'
-    ctx.fillText(txt, lx, ly)
-  }
+const Chevron = () => (
+  <svg className="rr-chev" viewBox="0 0 12 12" aria-hidden="true">
+    <path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.5"
+          strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+
+// Caption over the bottom of the photo for the focused feature.
+function FocusCard({ item, sex }: { item: ContribItem; sex: string }) {
+  const tone = toneOf(item)
+  const tag = kindTag(item)
+  const ideal = fmtIdeal(item.key, item.ideal)
+  return (
+    <div className="focus-card" data-tone={tone}>
+      <div className="fc-text">
+        {tag && <span className="fc-tag">{tag}</span>}
+        <div className="fc-title">{item.label}</div>
+        <div className="fc-sub">
+          <span className="fc-dot" />
+          {statusText(item)}
+          {ideal && <span className="fc-ideal"> · ideal ({sex}) {ideal}</span>}
+        </div>
+      </div>
+      <div className="fc-score">
+        <div className="fc-num" data-sign={item.contribution >= 0 ? 'pos' : 'neg'}>
+          {fmtSigned(item.contribution)}
+        </div>
+        <div className="fc-cap">score impact</div>
+      </div>
+    </div>
+  )
 }
 
 // Bell curve of shape typicality (averageness z-score) with a marker at the face.
@@ -82,10 +85,24 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const [showLandmarks, setShowLandmarks] = useState(true)
   const [hovered, setHovered] = useState<string | null>(null)
+  // clicked row: keeps its overlay up after the mouse leaves (and works on touch)
+  const [pinned, setPinned] = useState<string | null>(null)
+  const [viewport, setViewport] = useState(0)
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const imgElRef = useRef<HTMLImageElement | null>(null)
   const loadedUrlRef = useRef<string | null>(null)
+  const shownRef = useRef<string | null>(null)   // overlay already fully revealed
+
+  const activeKey = hovered ?? pinned
+  const activeItem = result && activeKey ? result.contribs.find((r) => r.key === activeKey) : undefined
+
+  // Overlay strokes are sized in CSS pixels, so redraw when the photo is resized.
+  useEffect(() => {
+    const onResize = () => setViewport(window.innerWidth * 10000 + window.innerHeight)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   // Start fetching the MediaPipe runtime + landmark model right away so the
   // first Analyze click doesn't wait on a ~10 MB download.
@@ -98,6 +115,7 @@ export default function App() {
     setResult(null)
     setError(null)
     setHovered(null)
+    setPinned(null)
     setImageUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev)
       return URL.createObjectURL(picked)
@@ -126,6 +144,7 @@ export default function App() {
     if (!f) return
     setLoading(true)
     setError(null)
+    setPinned(null)
     try {
       setResult(await analyze(f, s))
     } catch (err) {
@@ -136,132 +155,62 @@ export default function App() {
     }
   }
 
-  // Draw the photo + landmark overlay. The image element is cached so that
-  // hovering a ratio (which only changes which dots are drawn) doesn't reload
-  // the image and flicker.
+  // Draw the photo + overlay. The image element is cached so that hovering a
+  // ratio (which only changes the overlay) doesn't reload the image and flicker.
   useEffect(() => {
     if (!imageUrl) return
     const canvas = canvasRef.current
     if (!canvas) return
 
-    const paint = (img: HTMLImageElement, alpha: number) => {
-      canvas.width = img.naturalWidth
-      canvas.height = img.naturalHeight
+    const item = showLandmarks && hasGeometry(activeItem) ? activeItem : undefined
+    const value = item && item.value !== null ? fmtValue(item.key, item.value) : null
+
+    const paint = (img: HTMLImageElement, t: number) => {
+      if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) {
+        canvas.width = img.naturalWidth
+        canvas.height = img.naturalHeight
+      }
       const ctx = canvas.getContext('2d')
       if (!ctx) return
-      ctx.globalAlpha = 1                    // never fade the photo itself
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       ctx.drawImage(img, 0, 0)
       if (!result || !showLandmarks) return
+      // canvas pixels per CSS pixel, so overlay strokes keep a constant on-screen size
+      const shown = canvas.getBoundingClientRect().width
+      const u = shown ? canvas.width / shown : 1
 
-      const item = hovered ? result.contribs.find((r) => r.key === hovered) : undefined
-      const active = !!(item && (item.lines.length || item.polygons.length))
-
-      // Fade the whole overlay (dim + lines/arcs/polygons) in with an ease-out.
-      if (active) ctx.globalAlpha = 1 - (1 - alpha) * (1 - alpha)
-
-      // Dim the photo a little while highlighting so the overlay stands out.
-      if (active) {
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)'
-        ctx.fillRect(0, 0, canvas.width, canvas.height)
-      }
-
-      const RED = 'rgba(255, 66, 66, 0.98)'
-      const DARK = 'rgba(0, 0, 0, 0.5)'
-      const lw = Math.max(1, Math.round(canvas.width / 500))
-
-      // Skin / eye / lips feature -> outline the sampled polygons (no fill).
-      if (item && item.polygons.length) {
-        ctx.lineJoin = 'round'
-        for (const pass of [{ w: lw + Math.max(1.5, lw), s: DARK }, { w: lw, s: RED }]) {
-          ctx.lineWidth = pass.w
-          ctx.strokeStyle = pass.s
-          for (const poly of item.polygons) {
-            ctx.beginPath()
-            poly.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])))
-            ctx.closePath()
-            ctx.stroke()
-          }
-        }
+      if (item) {
+        drawFocus(ctx, item, toneOf(item), value, u, t)
         return
       }
-
-      // Geometric ratio -> the measured lines, plus an angle arc where relevant.
-      if (item && item.lines.length) {
-        ctx.lineCap = 'round'
-        ctx.lineJoin = 'round'
-        // dashed horizontal reference for angle ratios, under the solid lines
-        if (item.angles.length) {
-          ctx.save()
-          ctx.setLineDash([Math.max(4, lw * 3), Math.max(4, lw * 3)])
-          ctx.lineWidth = Math.max(1, lw)
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)'
-          for (const a of item.angles) {
-            ctx.beginPath()
-            ctx.moveTo(a.vertex[0], a.vertex[1])
-            ctx.lineTo(a.p2[0], a.p2[1])
-            ctx.stroke()
-          }
-          ctx.restore()
-        }
-        for (const pass of [{ w: lw + Math.max(1.5, lw), s: DARK }, { w: lw, s: RED }]) {
-          ctx.lineWidth = pass.w
-          ctx.strokeStyle = pass.s
-          for (const seg of item.lines) {
-            ctx.beginPath()
-            seg.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])))
-            ctx.stroke()
-          }
-        }
-        for (const a of item.angles) drawAngle(ctx, a, canvas.width)
-        return
-      }
-
-      // Default (or a non-geometry feature): faint dots + the forehead point.
+      // Resting view: the landmarks the model reads, with the detected forehead point.
       const used = new Set<number>()
       result.contribs.forEach((r) => r.landmarks.forEach((i) => used.add(i)))
-      const radius = Math.max(2, Math.round(canvas.width / 220))
-      ctx.lineWidth = Math.max(1, radius * 0.5)
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)'
-      ctx.fillStyle = 'rgba(60, 255, 180, 0.98)'
+      const pts: number[][] = []
       for (const i of used) {
-        if (i === 10) continue
-        const p = result.landmarks[i]
-        if (!p) continue
-        ctx.beginPath()
-        ctx.arc(p[0], p[1], radius, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.stroke()
+        const p = i === 10 ? result.forehead ?? result.landmarks[10] : result.landmarks[i]
+        if (p) pts.push(p)
       }
-      // Forehead: always draw it (detected hairline, else the raw landmark).
-      const fore = result.forehead ?? result.landmarks[10]
-      if (fore && used.has(10)) {
-        ctx.beginPath()
-        ctx.arc(fore[0], fore[1], radius, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.stroke()
-      }
+      drawDots(ctx, pts, u)
     }
 
-    // Animate the overlay fade-in when hovering a feature with geometry; the
-    // resting view (dots) draws once at full opacity.
-    const isActiveHover = () => {
-      if (!result || !showLandmarks || !hovered) return false
-      const it = result.contribs.find((r) => r.key === hovered)
-      return !!(it && (it.lines.length || it.polygons.length))
-    }
+    // Reveal a newly focused feature (lines draw in, labels fade); anything
+    // else - resizes, the resting view - paints straight at its final state.
+    const revealKey = item ? `${imageUrl}|${item.key}` : null
     let raf = 0
     const run = (img: HTMLImageElement) => {
-      if (!isActiveHover()) {
+      if (!revealKey || shownRef.current === revealKey) {
+        shownRef.current = revealKey
         paint(img, 1)
         return
       }
       let start = 0
-      const step = (t: number) => {
-        if (!start) start = t
-        const a = Math.min(1, (t - start) / 240)
-        paint(img, a)
-        if (a < 1) raf = requestAnimationFrame(step)
+      const step = (now: number) => {
+        if (!start) start = now
+        const t = Math.min(1, (now - start) / 520)
+        paint(img, t)
+        if (t < 1) raf = requestAnimationFrame(step)
+        else shownRef.current = revealKey
       }
       raf = requestAnimationFrame(step)
     }
@@ -279,7 +228,7 @@ export default function App() {
       img.src = imageUrl
     }
     return () => cancelAnimationFrame(raf)
-  }, [imageUrl, result, showLandmarks, hovered])
+  }, [imageUrl, result, showLandmarks, activeItem, viewport])
 
   return (
     <div className="app">
@@ -345,7 +294,12 @@ export default function App() {
       <div className="layout">
         <div className="canvas-pane">
           {imageUrl ? (
-            <canvas ref={canvasRef} />
+            <div className="stage">
+              <canvas ref={canvasRef} />
+              {result && showLandmarks && activeItem && (
+                <FocusCard key={activeItem.key} item={activeItem} sex={result.sex} />
+              )}
+            </div>
           ) : (
             <div className="placeholder">Upload a face photo to begin</div>
           )}
@@ -415,45 +369,70 @@ export default function App() {
 
               <div className="metrics">
                 <h3>What drove the result{' '}
-                  <span className="hint">green = ideal · hover a ratio to see it measured on the photo</span>
+                  <span className="hint">teal = ideal · hover or click to see it on the photo</span>
                 </h3>
                 <div className="ratio-list">
-                  {result.contribs.map((r) => {
-                    const pos = r.contribution >= 0
-                    return (
-                      <div
-                        key={r.key}
-                        className={'ratio-row' + (hovered === r.key ? ' hl' : '')}
-                        onMouseEnter={() => setHovered(r.key)}
-                        onMouseLeave={() => setHovered((h) => (h === r.key ? null : h))}
-                        title={r.ideal ? `Ideal (${result.sex}): ${r.ideal}` : undefined}
-                      >
-                        <div className="rr-label">
-                          <span className="rr-name">{r.label}</span>
-                          {r.value !== null && (
-                            <span className="rr-badge">{r.value}</span>
-                          )}
-                        </div>
-                        <div className="rr-bar">
-                          {r.bar && (
-                            <div className="grad-bar">
-                              <span
-                                className="grad-marker"
-                                data-status={r.bar.status}
-                                style={{ left: `${(r.bar.pos * 100).toFixed(1)}%` }}
-                              />
-                            </div>
-                          )}
-                        </div>
-                        <span
-                          className="rr-impact"
-                          style={{ color: pos ? 'var(--accent)' : '#ff6b6b' }}
+                  {(() => {
+                    const maxAbs = Math.max(1e-9, ...result.contribs.map((c) => Math.abs(c.contribution)))
+                    return result.contribs.map((r) => {
+                      const pos = r.contribution >= 0
+                      const ideal = fmtIdeal(r.key, r.ideal)
+                      const share = (Math.abs(r.contribution) / maxAbs) * 50
+                      return (
+                        <div
+                          key={r.key}
+                          role="button"
+                          tabIndex={0}
+                          aria-pressed={pinned === r.key}
+                          className={'ratio-row' + (activeKey === r.key ? ' hl' : '') +
+                            (pinned === r.key ? ' pinned' : '')}
+                          onPointerEnter={(e) => e.pointerType === 'mouse' && setHovered(r.key)}
+                          onPointerLeave={() => setHovered((h) => (h === r.key ? null : h))}
+                          onClick={() => setPinned((p) => (p === r.key ? null : r.key))}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault()
+                              setPinned((p) => (p === r.key ? null : r.key))
+                            }
+                          }}
+                          title={r.label + (ideal ? ` — ideal (${result.sex}): ${ideal}` : '')}
                         >
-                          {pos ? '+' : ''}{r.contribution.toFixed(2)}
-                        </span>
-                      </div>
-                    )
-                  })}
+                          <div className="rr-label">
+                            <span className="rr-name">{r.label}</span>
+                            {r.value !== null && (
+                              <span className="rr-badge" data-tone={r.bar?.status}>
+                                {fmtValue(r.key, r.value)}
+                              </span>
+                            )}
+                          </div>
+                          <div className="rr-bar">
+                            {r.bar ? (
+                              <div className="grad-bar">
+                                <span
+                                  className="grad-marker"
+                                  data-status={r.bar.status}
+                                  style={{ left: `${(r.bar.pos * 100).toFixed(1)}%` }}
+                                />
+                              </div>
+                            ) : (
+                              <div className="impact-bar"
+                                   title="No single ideal value: the bar shows how hard it pulled the score">
+                                <span
+                                  data-sign={pos ? 'pos' : 'neg'}
+                                  style={pos ? { left: '50%', width: `${share}%` }
+                                    : { right: '50%', width: `${share}%` }}
+                                />
+                              </div>
+                            )}
+                          </div>
+                          <span className="rr-impact" data-sign={pos ? 'pos' : 'neg'}>
+                            {fmtSigned(r.contribution)}
+                          </span>
+                          <Chevron />
+                        </div>
+                      )
+                    })
+                  })()}
                 </div>
               </div>
             </>
