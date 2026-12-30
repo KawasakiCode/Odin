@@ -559,15 +559,23 @@ def eye_aspect_ratio(face_data):
     }
 
 
-# Upper Eyelid Exposure vs Brow Position
+# Lid-to-Brow Height vs Brow Position
 def eyelid_brow_ratio(face_data):
     """
-    How much upper eyelid shows, how far above it the brow area starts, and how
-    many times bigger the second is than the first.
+    How high the brow region sits above the lash line, split at the mesh point
+    27 / 257, and how many times bigger the upper part is than the lower.
 
-    exposure       = upper lid margin (159 / 386) -> lid crease (27 / 257)
+    exposure       = upper lid margin (159 / 386) -> mesh point 27 / 257
+                     ("lid-to-brow height"; the feature key is still
+                     upper_eyelid_exposure, its original name)
     brow_distance  = lid crease (27 / 257) -> infrabrow (223 / 443)
     ratio          = brow_distance / exposure
+
+    Despite the key's name this is NOT visible eyelid: MediaPipe has no eyelid
+    fold point, and 27 / 257 are placed in proportion to the lash line and the
+    brow, so on a hooded eye it stays large while almost no lid shows. A
+    pixel-based fold detector found visible-lid exposure unrelated to the SCUT
+    ratings (README finding 8).
 
     Each distance is averaged over both eyes BEFORE the ratio is taken. The two
     distances are divided by the interpupillary distance so they don't depend on

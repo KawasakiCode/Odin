@@ -199,9 +199,9 @@ symmetric were rated higher in SCUT; I haven't investigated why.
 | 2 | Shape axis: Lower-face length | 0.268 | -0.52 | Jaw slope (°) | 0.286 | +0.53 |
 | 3 | Jaw contour deviation (°) | 0.214 | -0.47 | Lower / upper lip | 0.156 | +0.31 |
 | 4 | Cheekbone / jaw taper | 0.196 | +0.46 | Facial fifths | 0.152 | -0.41 |
-| 5 | Facial fifths | 0.188 | -0.45 | Upper eyelid exposure ★ | 0.143 | -0.40 |
+| 5 | Facial fifths | 0.188 | -0.45 | Lid-to-brow height ★ | 0.143 | -0.40 |
 | 6 | Lower third % | 0.146 | -0.40 | Inter-eye / eye width | 0.142 | -0.38 |
-| 7 | Lower / upper lip | 0.115 | +0.24 | Brow height (eyelid–brow distance) ★ | 0.128 | -0.35 |
+| 7 | Lower / upper lip | 0.115 | +0.24 | Upper lid-to-brow gap ★ | 0.128 | -0.35 |
 | 8 | Face height / jaw width | 0.114 | +0.32 | Jaw contour deviation (°) | 0.107 | -0.35 |
 | 9 | Shape axis: Nose–mouth spacing & lip fullness | 0.113 | +0.24 | Cheekbone / jaw taper | 0.102 | +0.34 |
 | 10 | Shape axis: Eye spacing & face width | 0.104 | +0.35 | Canthus–alare slope (°) | 0.089 | +0.32 |
@@ -218,12 +218,12 @@ symmetric were rated higher in SCUT; I haven't investigated why.
 | 21 | Face height / width (golden) | 0.056 | +0.22 | Canthal tilt (°) | 0.035 | +0.22 |
 | 22 | Eye spacing / cheekbone (46% ideal) | 0.054 | +0.26 | Lower third — lower % | 0.035 | +0.21 |
 | 23 | Shape axis: Jaw slope & asymmetry | 0.048 | +0.23 | Lower third — upper % | 0.034 | -0.21 |
-| 24 | Upper eyelid exposure ★ | 0.048 | -0.25 | Skin texture (Laplacian var.) | 0.031 | -0.01 |
+| 24 | Lid-to-brow height ★ | 0.048 | -0.25 | Skin texture (Laplacian var.) | 0.031 | -0.01 |
 | 25 | Lip colour (red) | 0.039 | +0.22 | Eye asymmetry | 0.026 | +0.19 |
 | 26 | Skin colour (red) | 0.035 | +0.21 | Facial contrast (avg) | 0.025 | +0.17 |
 | 27 | Skin colour (blue) | 0.033 | +0.19 | Shape typicality (averageness) | 0.025 | +0.19 |
 | 28 | Eye asymmetry | 0.032 | +0.22 | Eye–skin luminance contrast | 0.024 | +0.17 |
-| 29 | Brow height (eyelid–brow distance) ★ | 0.022 | -0.18 | Eye spacing / cheekbone (46% ideal) | 0.024 | +0.13 |
+| 29 | Upper lid-to-brow gap ★ | 0.022 | -0.18 | Eye spacing / cheekbone (46% ideal) | 0.024 | +0.13 |
 | 30 | Canthus–alare slope (°) | 0.021 | +0.16 | Eye colour (red) | 0.023 | -0.18 |
 | 31 | Lower third — lower % | 0.019 | +0.18 | Shape axis: Cheekbone-to-jaw width | 0.023 | +0.17 |
 | 32 | Lower third — upper % | 0.018 | -0.18 | Midface height (36% ideal) | 0.021 | +0.18 |
@@ -250,31 +250,44 @@ symmetric were rated higher in SCUT; I haven't investigated why.
 | 53 | Brow-to-eyelid ratio ★ | 0.000 | +0.07 | Lip colour (green) | 0.000 | +0.02 |
 | 54 | Nose width / face | 0.000 | -0.05 | Eye colour (blue) | 0.000 | -0.04 |
 
-**8. Upper eyelid exposure and brow position.** Three features, now in the shipped
+**8. Lid-to-brow height and the upper lid-to-brow gap.** Three features, now in the shipped
 model, from
-MediaPipe landmarks 159→27 / 386→257 (lid margin → crease, *exposure*) and
-27→223 / 257→443 (crease → just below the brow, *eyelid–brow distance*), each
-averaged over both eyes and divided by the interpupillary distance, plus their
-ratio. Added to the previous 51 features, all three together raise CV R² by
-**+0.006 ± 0.003 (female) and +0.010 ± 0.005 (male)**, better in 10/10 seeds for
-both. Alone, the three explain 6% (female) and 19% (male) of the variance. Less
-lid showing goes with higher ratings in both sexes (r = −0.25 / −0.40), inside
+MediaPipe landmarks 159→27 / 386→257 (lash line → the mesh point above it,
+*lid-to-brow height*) and 27→223 / 257→443 (that point → just below the brow,
+*upper lid-to-brow gap*), each averaged over both eyes and divided by the
+interpupillary distance, plus their ratio. Added to the previous 51 features, all
+three together raise CV R² by **+0.006 ± 0.003 (female) and +0.010 ± 0.005
+(male)**, better in 10/10 seeds for both. Alone, the three explain 6% (female) and
+19% (male) of the variance. A lower lid-to-brow height (the brow sitting closer to
+the lash line) goes with higher ratings in both sexes (r = −0.25 / −0.40), inside
 both the Asian and the Caucasian faces. Reproduce with `run_eyelid_brow_test()`.
 
-Exposure and brow position can't be separated freely: in MediaPipe's mesh the
-lid-to-brow region scales as one unit, so the two distances are correlated at
-r = 0.91 (female) / 0.92 (male), and every brow landmark tried (223, 52,
-pupil-to-brow height) tracks exposure at r ≥ 0.80. "High exposure with a low
-brow" in absolute terms almost never occurs (≤ 5 faces of 2,750). So the grid
-below splits faces into exposure tertiles, then splits each tertile by brow
-distance *relative to that exposure*. Values are rating points vs. the sex's
-average: **adj.** = mean rating of the ~305 faces in the cell, corrected for
-ethnicity (rating minus its Asian/Caucasian group mean); **model** = what the
+The first feature was designed as *upper eyelid exposure*, but it doesn't measure
+visible lid. MediaPipe has no eyelid-fold point: 27 / 257 are placed in proportion
+to the lash line and the brow, so the distance tracks how high the brow sits. On
+hooded eyes the two disagree (lots of lid-to-brow height, almost no visible lid).
+A pixel-based fold detector (walking up from the lash line and taking the darkest
+dip in brightness before the brow, like the hairline detector) found that true
+visible-lid exposure has **no detectable link** to the ratings (r = −0.02 female /
+−0.03 male) and adds nothing to the model, while its fold-to-brow distance
+repeated the brow-height signal (r = −0.19 / −0.33). With SCUT's 350 px photos it
+resolved a fold in both eyes for only 10% of faces, so a subtle effect of visible
+lid could still hide in the noise. The detector was not kept.
+
+Lid-to-brow height and the upper gap can't be separated freely: in
+MediaPipe's mesh the lid-to-brow region scales as one unit, so the two distances
+are correlated at r = 0.91 (female) / 0.92 (male), and every brow landmark tried
+(223, 52, pupil-to-brow height) tracks the height at r ≥ 0.80. A large height with
+a short upper gap almost never occurs in absolute terms (≤ 5 faces of 2,750).
+So the grid below splits faces into lid-to-brow height tertiles, then splits each
+tertile by the upper gap *relative to that height*. Values are rating points vs.
+the sex's average: **adj.** = mean rating of the ~305 faces in the cell, corrected
+for ethnicity (rating minus its Asian/Caucasian group mean); **model** = what the
 full model (+ the three features) predicts when only these two are moved to the
 cell's values for every face, relative to mid/mid. Reproduce with
 `run_eyelid_brow_grid()`.
 
-| Exposure | Brow (for that exposure) | Female adj. | Female model | Male adj. | Male model |
+| Lid-to-brow height | Upper gap (for that height) | Female adj. | Female model | Male adj. | Male model |
 |---|---|---|---|---|---|
 | low | low | +0.22 | −0.08 | +0.38 | −0.34 |
 | low | mid | +0.34 | +0.00 | +0.73 | −0.04 |
@@ -286,18 +299,18 @@ cell's values for every face, relative to mid/mid. Reproduce with
 | high | mid | −0.34 | −0.13 | −0.58 | −0.20 |
 | high | high | −0.61 | −0.17 | −0.83 | −0.21 |
 
-Exposure carries the weight: going from low to high exposure costs about 0.6–1.1
-(female) and 0.8–1.5 (male) points in the raw data. Brow position on top of
-that is a smaller, sex-specific effect. A linear model with an
-ethnicity control agrees: per standard deviation, exposure costs −0.81 (female)
-/ −0.61 (male) points (p < 10⁻¹⁷). At the same exposure, a higher brow *adds*
-+0.47 for women (p ≈ 10⁻⁹), with a small negative interaction (−0.07, p < 0.001:
-the brow helps less when exposure is high). For men, the brow adds nothing
-beyond exposure (−0.08, p = 0.31). The model's own effects are much smaller than
-the raw differences because other features (eye openness, eye spacing, shape
-axes) already carry most of the same information. In the raw data, a brow set low
-for its exposure is never the best cell except for high-exposure men, where it
-is the least bad (−0.45 vs. −0.83 for a high brow).
+Lid-to-brow height carries the weight: going from low to high costs about 0.6–1.1
+(female) and 0.8–1.5 (male) points in the raw data. The upper gap on top of that
+is a smaller, sex-specific effect. A linear model with an ethnicity control
+agrees: per standard deviation, the height costs −0.81 (female) / −0.61 (male)
+points (p < 10⁻¹⁷). At the same height, a larger upper gap *adds* +0.47 for
+women (p ≈ 10⁻⁹), with a small negative interaction (−0.07, p < 0.001: it helps
+less when the height is large). For men, the gap adds nothing beyond the
+height (−0.08, p = 0.31). The model's own effects are much smaller than the raw
+differences because other features (eye openness, eye spacing, shape axes)
+already carry most of the same information. In the raw data, a short upper
+gap for its height is never the best cell except for men with a large
+height, where it is the least bad (−0.45 vs. −0.83 for a long one).
 
 ## Model performance
 

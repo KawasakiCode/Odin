@@ -154,8 +154,9 @@ export function eyeAspectRatio(fd: FaceData) {
   return { average: (l + r) / 2, asymmetry: Math.abs(l - r) }
 }
 
-/** Upper lid margin -> crease (exposure) and crease -> infrabrow, each averaged
- *  over both eyes and divided by the pupil distance, plus brow / exposure. */
+/** Lash line -> mesh point 27 / 257 ("lid-to-brow height", key upper_eyelid_exposure)
+ *  and that point -> infrabrow, each averaged over both eyes and divided by the
+ *  pupil distance, plus their ratio. Not visible lid: see calculate_ratios.py. */
 export function eyelidBrowRatio(fd: FaceData) {
   const ipd = d2(fd.left_pupil_center, fd.right_pupil_center)
   const exposure = (d2(fd.left_upper_eyelid_center, fd.left_upper_eyelid_crease) +

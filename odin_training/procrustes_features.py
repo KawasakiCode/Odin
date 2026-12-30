@@ -686,7 +686,7 @@ def _brow_edge_variant(raw):
 
 def run_eyelid_brow_test(seeds=RS):
     """
-    How much the upper-eyelid-exposure / brow features add, measured the same
+    How much the lid-to-brow height / brow features add, measured the same
     way the deployed model is built (train.py's features, named shape axes only,
     PLS refit on every fold's train split, XGB params matched; single-threaded).
 
@@ -819,7 +819,8 @@ def run_solo_r2(seeds=RS, out_csv=None):
 
 def run_eyelid_brow_grid(n_models=3):
     """
-    Upper eyelid exposure x eyelid-to-brow distance, in three views per cell.
+    Lid-to-brow height (the upper_eyelid_exposure feature) x eyelid-to-brow
+    distance, in three views per cell.
 
     The two are ~0.9 correlated in MediaPipe's mesh (the lid-to-brow region scales
     as one), so splitting both into absolute tertiles leaves the off-diagonal cells
@@ -829,7 +830,7 @@ def run_eyelid_brow_grid(n_models=3):
     model is only asked about combinations that occur. Views:
       1. raw: mean rating of the faces in each cell;
       2. ethnicity-adjusted: mean of (rating - its race group's mean), since
-         eyelid exposure differs a lot between SCUT's Asian and Caucasian faces;
+         lid-to-brow height differs a lot between SCUT's Asian and Caucasian faces;
       3. model: what the full model (+ the three features) predicts when ONLY these
          two are set to the cell's values for every face (partial dependence; the
          ratio is set to distance / exposure to stay consistent), relative to mid/mid.
