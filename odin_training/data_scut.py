@@ -26,7 +26,7 @@ import cv2
 from Odin.Face_analysis.face_data import extract_face_data
 from Odin.Face_analysis.Ratios.appearance import appearance_features
 from Odin.Face_analysis.Ratios.calculate_ratios import (
-    bizygomatic_bigonial_ratio, canthal_tilt_final, eye_aspect_ratio,
+    bizygomatic_bigonial_ratio, canthal_tilt_final, eye_aspect_ratio, eyelid_brow_ratio,
     face_golden_ratio, face_height_bigonial_width, facial_fifths,
     frontal_jaw_contour_angle, fwhr, height_ratio_36, horizontal_thirds,
     lip_vermilion_ratio, lower_third_split, naso_oral_ratio,
@@ -117,6 +117,7 @@ def process_scut_images(images_dir=IMAGES_DIR):
             ht  = horizontal_thirds(face_data)
             ear = eye_aspect_ratio(face_data)
             ls  = lower_third_split(face_data)
+            eb  = eyelid_brow_ratio(face_data)
             app = appearance_features(img_bgr, landmarks_array)
 
             ratios = {
@@ -146,6 +147,9 @@ def process_scut_images(images_dir=IMAGES_DIR):
                 "stomion_canthus_ratio": stomion_canthus_ratio(face_data),
                 "ear_avg": ear["average"],
                 "ear_asymmetry": ear["asymmetry"],
+                "upper_eyelid_exposure": eb["exposure"],
+                "eyelid_brow_distance": eb["brow_distance"],
+                "eyelid_brow_ratio": eb["ratio"],
                 "skin_texture": app["skin_texture"],
                 "skin_a_std": app["skin_a_std"],
                 "skin_b_std": app["skin_b_std"],
@@ -219,6 +223,46 @@ def split_by_gender(cache_path=CACHE_CSV):
     X_female, y_female = _xy(df_female)
     X_male,   y_male   = _xy(df_male)
     return X_female, X_male, y_female, y_male
+
+
+def add_eyelid_brow_columns(cache_path=CACHE_CSV):
+    """
+    Add the eyelid/brow features to an existing feature cache from the landmark
+    cache (landmarks_scut.npz), instead of re-running MediaPipe on every image.
+    Both caches come from the same detector, so as a safety check ear_avg is
+    recomputed from the landmark cache and must match the CSV before anything
+    is written. Faces missing from the landmark cache get NaN.
+    """
+    from shape_utils import load_landmarks
+
+    df = pd.read_csv(cache_path)
+    id2lm = load_landmarks()
+    rows, ear_check = [], []
+    for image_id in df["Image_ID"]:
+        lm = id2lm.get(image_id)
+        if lm is None:
+            rows.append({})
+            ear_check.append(np.nan)
+            continue
+        fd = extract_face_data(lm.astype(np.float64))
+        eb = eyelid_brow_ratio(fd)
+        rows.append({"upper_eyelid_exposure": eb["exposure"],
+                     "eyelid_brow_distance": eb["brow_distance"],
+                     "eyelid_brow_ratio": eb["ratio"]})
+        ear_check.append(eye_aspect_ratio(fd)["average"])
+
+    diff = np.nanmax(np.abs(np.array(ear_check) - df["ear_avg"].values))
+    if not diff < 1e-4:
+        raise RuntimeError(f"landmark cache doesn't match the feature cache (ear_avg off by {diff})")
+
+    new = pd.DataFrame(rows, index=df.index)
+    for c in new.columns:
+        df[c] = new[c]
+    # keep the label as the last column, like the extraction writes it
+    df = df[[c for c in df.columns if c != "Attractiveness"] + ["Attractiveness"]]
+    df.to_csv(cache_path, index=False)
+    print(f"Added {list(new.columns)} to {cache_path} "
+          f"({new.notna().all(axis=1).sum()}/{len(df)} faces; ear_avg check max diff {diff:.2e})")
 
 
 if __name__ == "__main__":

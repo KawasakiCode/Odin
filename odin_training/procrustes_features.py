@@ -669,6 +669,239 @@ def correlate_axes_with_ratios(sex):
         print(f"{name:14} {im:7.3f}   {top}")
 
 
+EYELID_BROW = ["upper_eyelid_exposure", "eyelid_brow_distance", "eyelid_brow_ratio"]
+# Variant: crease -> the brow's lower edge (52 / 282) instead of 223 / 443,
+# which sit below the brow hairs. Computed here only, for comparison.
+EYELID_BROW_EDGE = ["brow_edge_distance", "brow_edge_ratio"]
+
+
+def _brow_edge_variant(raw):
+    """(n, 2): crease->brow-lower-edge distance / IPD, and that over the exposure."""
+    d = lambda a, b: np.linalg.norm(raw[:, a] - raw[:, b], axis=1)
+    ipd = d(468, 473)
+    exposure = (d(159, 27) + d(386, 257)) / 2
+    brow = (d(27, 52) + d(257, 282)) / 2
+    return np.column_stack([brow / ipd, brow / exposure])
+
+
+def run_eyelid_brow_test(seeds=RS):
+    """
+    How much the upper-eyelid-exposure / brow features add, measured the same
+    way the deployed model is built (train.py's features, named shape axes only,
+    PLS refit on every fold's train split, XGB params matched; single-threaded).
+
+    For each seed: 5-fold OOF R2 of the deployed 51-feature baseline, baseline +
+    each new feature alone, + all three, + the brow-edge variant, and the three
+    on their own (no other features). dR2 is paired per seed (same folds) and
+    reported as mean +/- SD (ddof=1). Also the new features' share of mean |SHAP|
+    in the +all-three model, and plain correlations with the rating.
+    """
+    from scipy.stats import pearsonr
+    from shape_utils import fit_shape_model
+    from train import NAMED_SHAPE, augment, load_features
+
+    sets = load_features()
+    for label, (X, y, raw) in zip(("FEMALE", "MALE"), sets):
+        X = X.copy()
+        X[EYELID_BROW_EDGE] = _brow_edge_variant(raw)
+        base = [c for c in X.columns if c not in EYELID_BROW + EYELID_BROW_EDGE]
+        shape = NAMED_SHAPE[label]
+        configs = {
+            "baseline (deployed 51)": base + shape,
+            "+ upper_eyelid_exposure": base + shape + EYELID_BROW[:1],
+            "+ eyelid_brow_distance": base + shape + EYELID_BROW[1:2],
+            "+ eyelid_brow_ratio": base + shape + EYELID_BROW[2:],
+            "+ all three": base + shape + EYELID_BROW,
+            "+ brow-edge variant": base + shape + EYELID_BROW[:1] + EYELID_BROW_EDGE,
+            "the three alone": EYELID_BROW,
+        }
+
+        print(f"\n=== {label}  (n={len(y)}) — correlation with rating ===")
+        race = X.index.str[0]
+        for c in EYELID_BROW + EYELID_BROW_EDGE:
+            v = X[c].values
+            r_all = pearsonr(v, y)[0]
+            r_in = [pearsonr(v[race == g], y[race == g])[0] for g in ("A", "C")]
+            r_ear = pearsonr(v, X["ear_avg"].values)[0]
+            print(f"  {c:24} mean {v.mean():.3f} sd {v.std():.3f} | r = {r_all:+.3f}"
+                  f"  (Asian {r_in[0]:+.3f}, Caucasian {r_in[1]:+.3f}) | r with ear_avg {r_ear:+.2f}")
+
+        r2 = {k: [] for k in configs}
+        shap_share = []
+        for rs in tqdm(seeds, desc=f"{label} seeds"):
+            oof = {k: np.zeros(len(y)) for k in configs}
+            for tr, te in KFold(5, shuffle=True, random_state=rs).split(X):
+                M, proj = fit_shape_model(raw[tr], y.iloc[tr].values)
+                Xtr = augment(X.iloc[tr], raw[tr], M, proj, label)
+                Xte = augment(X.iloc[te], raw[te], M, proj, label)
+                for k, cols in configs.items():
+                    Xt, Xv, yt, yv = train_test_split(Xtr[cols], y.iloc[tr], test_size=0.2,
+                                                      random_state=rs)
+                    m = xgb.XGBRegressor(n_estimators=1000, learning_rate=0.05, max_depth=4,
+                                         subsample=0.8, colsample_bytree=0.7, reg_lambda=2,
+                                         early_stopping_rounds=50, random_state=rs, n_jobs=1)
+                    m.fit(Xt, yt, eval_set=[(Xv, yv)], verbose=False)
+                    oof[k][te] = m.predict(Xte[cols])
+                    if k == "+ all three":
+                        sv = m.get_booster().predict(xgb.DMatrix(Xte[cols]), pred_contribs=True)
+                        mabs = np.abs(sv[:, :-1]).mean(0)
+                        shap_share.append(pd.Series(mabs / mabs.sum(), index=cols))
+            for k in configs:
+                r2[k].append(r2_score(y, oof[k]))
+
+        b = np.array(r2["baseline (deployed 51)"])
+        print(f"\n=== {label} — 5-fold OOF R2 over {len(seeds)} seeds ===")
+        for k in configs:
+            a = np.array(r2[k])
+            line = f"  {k:26} R2 {a.mean():.4f}"
+            if k != "baseline (deployed 51)" and k != "the three alone":
+                dd = a - b
+                line += f"   dR2 {dd.mean():+.4f} +/- {dd.std(ddof=1):.4f}   (better in {(dd > 0).sum()}/{len(dd)} seeds)"
+            print(line)
+        share = pd.concat(shap_share, axis=1).mean(1).sort_values(ascending=False)
+        print(f"  --- share of mean |SHAP| in the +all-three model ({len(share)} features) ---")
+        for c in EYELID_BROW:
+            print(f"    {c:24} {share[c] * 100:5.2f}%   rank {list(share.index).index(c) + 1}/{len(share)}")
+
+
+def run_solo_r2(seeds=RS, out_csv=None):
+    """
+    What each feature explains BY ITSELF: for every feature of the deployed model
+    (plus the three eyelid/brow candidates), a 1-feature XGB with train.py's params,
+    5-fold OOF R2 averaged over the seeds. Named shape axes come from a PLS refit
+    on each fold's train split, as in the real pipeline. Also the plain Pearson r
+    with the rating, for the direction. Writes one row per (sex, feature) to
+    out_csv if given.
+
+    Solo R2 is not importance inside the full model: correlated features share
+    signal, so a feature can explain a lot alone and add little on top of the rest.
+    """
+    from scipy.stats import pearsonr
+    from shape_utils import fit_shape_model
+    from train import NAMED_SHAPE, augment, load_features
+
+    rows = []
+    for label, (X, y, raw) in zip(("FEMALE", "MALE"), load_features()):
+        cols = list(X.columns) + NAMED_SHAPE[label]
+        r2 = {c: [] for c in cols}
+        full = None
+        for rs in tqdm(seeds, desc=f"{label} seeds"):
+            oof = {c: np.zeros(len(y)) for c in cols}
+            for tr, te in KFold(5, shuffle=True, random_state=rs).split(X):
+                M, proj = fit_shape_model(raw[tr], y.iloc[tr].values)
+                Xtr = augment(X.iloc[tr], raw[tr], M, proj, label)
+                Xte = augment(X.iloc[te], raw[te], M, proj, label)
+                for c in cols:
+                    oof[c][te] = _fit_xgb(Xtr[[c]], y.iloc[tr], Xte[[c]], rs)
+            for c in cols:
+                r2[c].append(r2_score(y, oof[c]))
+        if full is None:   # shape scores on all faces, only for the correlation column
+            M, proj = fit_shape_model(raw, y.values)
+            full = augment(X, raw, M, proj, label)
+        for c in cols:
+            v = full[c].values
+            ok = ~np.isnan(v)
+            a = np.array(r2[c])
+            rows.append(dict(sex=label, feature=c, solo_r2=a.mean(),
+                             solo_r2_sd=a.std(ddof=1) if len(a) > 1 else 0.0,
+                             pearson_r=pearsonr(v[ok], y.values[ok])[0]))
+
+    res = pd.DataFrame(rows)
+    for label in ("FEMALE", "MALE"):
+        sub = res[res.sex == label].sort_values("solo_r2", ascending=False)
+        print(f"\n=== {label}: R2 of each feature by itself ({len(seeds)} seeds) ===")
+        for i, r in enumerate(sub.itertuples(), 1):
+            print(f"  {i:2}. {r.feature:34} R2 {r.solo_r2:+.4f} +/- {r.solo_r2_sd:.4f}   r {r.pearson_r:+.3f}")
+    if out_csv:
+        res.to_csv(out_csv, index=False)
+    return res
+
+
+def run_eyelid_brow_grid(n_models=3):
+    """
+    Upper eyelid exposure x eyelid-to-brow distance, in three views per cell.
+
+    The two are ~0.9 correlated in MediaPipe's mesh (the lid-to-brow region scales
+    as one), so splitting both into absolute tertiles leaves the off-diagonal cells
+    (high exposure + low brow) nearly empty. Instead: exposure tertiles (per sex),
+    then brow-distance tertiles WITHIN each exposure tertile - "the same lid show,
+    with the brow lower / higher than usual for it". Every cell is populated and the
+    model is only asked about combinations that occur. Views:
+      1. raw: mean rating of the faces in each cell;
+      2. ethnicity-adjusted: mean of (rating - its race group's mean), since
+         eyelid exposure differs a lot between SCUT's Asian and Caucasian faces;
+      3. model: what the full model (+ the three features) predicts when ONLY these
+         two are set to the cell's values for every face (partial dependence; the
+         ratio is set to distance / exposure to stay consistent), relative to mid/mid.
+    Plus a linear regression with an interaction term (standardised, with an
+    ethnicity control) to test whether the combination matters beyond each alone.
+    """
+    from scipy import stats
+    from shape_utils import fit_shape_model
+    from train import NAMED_SHAPE, augment, load_features
+
+    E, D, R = EYELID_BROW
+    levels = ("low", "mid", "high")
+    for label, (X, y, raw) in zip(("FEMALE", "MALE"), load_features()):
+        yv = y.values
+        race = X.index.str[0].values
+        adj = yv - pd.Series(yv).groupby(race).transform("mean").values
+        e, d = X[E].values, X[D].values
+        eb = np.asarray(pd.qcut(e, 3, labels=levels))
+        db = np.empty(len(d), dtype=object)           # brow tertile within exposure tertile
+        qd = np.zeros((3, 3))                          # its tertile centres, per exposure level
+        for i, lv in enumerate(levels):
+            m = eb == lv
+            db[m] = np.asarray(pd.qcut(d[m], 3, labels=levels))
+            qd[i] = np.quantile(d[m], [1 / 6, 3 / 6, 5 / 6])
+        print(f"\n=== {label}  (n={len(y)}, mean rating {yv.mean():.2f}) ===")
+        print(f"  corr(exposure, brow distance) = {np.corrcoef(e, d)[0, 1]:+.2f};  "
+              f"Asian share per exposure tertile: "
+              + ", ".join(f"{lv} {np.mean(race[eb == lv] == 'A') * 100:.0f}%" for lv in levels))
+
+        # model partial dependence
+        M, proj = fit_shape_model(raw, yv)
+        Xa = augment(X, raw, M, proj, label)
+        cols = [c for c in Xa.columns if c not in EYELID_BROW] + EYELID_BROW
+        Xa = Xa[cols]
+        qe = np.quantile(e, [1 / 6, 3 / 6, 5 / 6])
+        pd_grid = np.zeros((3, 3))
+        for rs in RS[:n_models]:
+            Xt, Xv, yt, yvv = train_test_split(Xa, y, test_size=0.2, random_state=rs)
+            m = xgb.XGBRegressor(n_estimators=1000, learning_rate=0.05, max_depth=4,
+                                 subsample=0.8, colsample_bytree=0.7, reg_lambda=2,
+                                 early_stopping_rounds=50, random_state=rs, n_jobs=1)
+            m.fit(Xt, yt, eval_set=[(Xv, yvv)], verbose=False)
+            for i, ev in enumerate(qe):
+                for j, dv in enumerate(qd[i]):
+                    Xg = Xa.copy()
+                    Xg[E], Xg[D], Xg[R] = ev, dv, dv / ev
+                    pd_grid[i, j] += m.predict(Xg).mean() / n_models
+        pd_grid -= pd_grid[1, 1]
+
+        print(f"  {'exposure':9} {'brow*':9} {'n':>5} {'exp xIPD':>8} {'brow xIPD':>9} {'raw mean':>9} "
+              f"{'vs all':>7} {'eth-adj':>8} {'model':>7}    (*for that exposure)")
+        for i, el in enumerate(levels):
+            for j, dl in enumerate(levels):
+                cell = (eb == el) & (db == dl)
+                print(f"  {el:9} {dl:9} {cell.sum():5d} {qe[i]:8.3f} {qd[i, j]:9.3f} {yv[cell].mean():9.2f} "
+                      f"{yv[cell].mean() - yv.mean():+7.2f} {adj[cell].mean():+8.2f} {pd_grid[i, j]:+7.2f}")
+
+        # OLS: rating ~ z_exp + z_dist + z_exp*z_dist (+ Asian dummy)
+        ze, zd = (e - e.mean()) / e.std(), (d - d.mean()) / d.std()
+        A = np.column_stack([np.ones_like(ze), ze, zd, ze * zd, (race == "A").astype(float)])
+        beta, *_ = np.linalg.lstsq(A, yv, rcond=None)
+        resid = yv - A @ beta
+        dof = len(yv) - A.shape[1]
+        se = np.sqrt(np.diag(np.linalg.inv(A.T @ A)) * (resid @ resid) / dof)
+        p = 2 * stats.t.sf(np.abs(beta / se), dof)
+        print("  linear model (points of rating per 1 SD, Asian/Caucasian controlled):")
+        for name, b_, s_, p_ in zip(["intercept", "exposure", "brow distance",
+                                     "exposure x distance", "Asian"], beta, se, p):
+            if name != "intercept":
+                print(f"    {name:20} {b_:+.3f} +/- {s_:.3f}   p = {p_:.2g}")
+
+
 def main(rs):
     npz = np.load("landmarks_scut.npz", allow_pickle=True)
     lm_ids = list(npz["ids"])

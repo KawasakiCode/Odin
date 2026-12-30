@@ -174,6 +174,128 @@ The data — SCUT-FBP5500 label distribution, 2,750 faces per sex, each averaged
 All plots are aggregate statistics (no face images), reproducible with
 `python plots/generate_plots.py` (needs the training cache, see below).
 
+**7. What each feature explains by itself.** Each feature below was given its own
+model with no other features (XGBoost, `train.py`'s settings), and scored by how
+much of the rating variance it predicts on held-out faces (5-fold OOF R², 10
+seeds; the SD across seeds is ≤ 0.006 for every feature, so a gap of 0.01 is
+real). *r* is the plain correlation with the rating, for the direction: negative
+means lower values go with higher ratings. Shape axes are learned per sex, so the
+two columns are separate rankings. Values below 0 (no better than guessing the
+average) are shown as 0. Reproduce with `run_solo_r2()` in
+`odin_training/procrustes_features.py`.
+
+Solo R² is not importance inside the full model: correlated features share
+signal, so a feature can explain a lot alone and add little on top of the rest
+(and vice versa). ★ = the three eyelid/brow candidates in finding 8, which are
+not in the shipped model yet. *Facial symmetry* is a deviation score (lower =
+more symmetric), so its positive r means faces scored as slightly *less*
+symmetric were rated higher in SCUT; I haven't investigated why.
+
+| # | Female feature | R² alone | r | Male feature | R² alone | r |
+|---|---|---|---|---|---|---|
+| 1 | Jaw slope (°) | 0.288 | +0.54 | Shape axis: Jaw angularity & face width-to-height | 0.309 | -0.55 |
+| 2 | Shape axis: Lower-face length | 0.268 | -0.52 | Jaw slope (°) | 0.286 | +0.53 |
+| 3 | Jaw contour deviation (°) | 0.214 | -0.47 | Lower / upper lip | 0.156 | +0.31 |
+| 4 | Cheekbone / jaw taper | 0.196 | +0.46 | Facial fifths | 0.152 | -0.41 |
+| 5 | Facial fifths | 0.188 | -0.45 | Upper eyelid exposure ★ | 0.143 | -0.40 |
+| 6 | Lower third % | 0.146 | -0.40 | Inter-eye / eye width | 0.142 | -0.38 |
+| 7 | Lower / upper lip | 0.115 | +0.24 | Eyelid–brow distance ★ | 0.128 | -0.35 |
+| 8 | Face height / jaw width | 0.114 | +0.32 | Jaw contour deviation (°) | 0.107 | -0.35 |
+| 9 | Shape axis: Nose–mouth spacing & lip fullness | 0.113 | +0.24 | Cheekbone / jaw taper | 0.102 | +0.34 |
+| 10 | Shape axis: Eye spacing & face width | 0.104 | +0.35 | Canthus–alare slope (°) | 0.089 | +0.32 |
+| 11 | Inter-eye / eye width | 0.095 | -0.32 | Facial width-to-height | 0.080 | -0.29 |
+| 12 | Upper third % | 0.082 | +0.24 | Eye aspect ratio (openness) | 0.077 | +0.31 |
+| 13 | Eye aspect ratio (openness) | 0.080 | +0.30 | Shape axis: Chin–mouth (lower-third) balance | 0.077 | +0.23 |
+| 14 | Lip–skin redness contrast | 0.077 | +0.30 | Shape axis: Nose size & midface proportion | 0.069 | +0.29 |
+| 15 | Facial width-to-height | 0.075 | -0.28 | Lower third % | 0.050 | -0.25 |
+| 16 | Skin colour (green) | 0.070 | +0.27 | Face height / jaw width | 0.047 | +0.20 |
+| 17 | Stomion–menton / canthus | 0.070 | -0.27 | Facial symmetry (lower = better) | 0.042 | +0.23 |
+| 18 | Eye–skin luminance contrast | 0.062 | +0.26 | Upper third % | 0.040 | +0.09 |
+| 19 | Canthal tilt (°) | 0.061 | +0.28 | Stomion–menton / canthus | 0.040 | -0.22 |
+| 20 | Facial contrast (avg) | 0.056 | +0.25 | Skin tone unevenness | 0.037 | +0.21 |
+| 21 | Face height / width (golden) | 0.056 | +0.22 | Canthal tilt (°) | 0.035 | +0.22 |
+| 22 | Eye spacing / cheekbone (46% ideal) | 0.054 | +0.26 | Lower third — lower % | 0.035 | +0.21 |
+| 23 | Shape axis: Jaw slope & asymmetry | 0.048 | +0.23 | Lower third — upper % | 0.034 | -0.21 |
+| 24 | Upper eyelid exposure ★ | 0.048 | -0.25 | Skin texture (Laplacian var.) | 0.031 | -0.01 |
+| 25 | Lip colour (red) | 0.039 | +0.22 | Eye asymmetry | 0.026 | +0.19 |
+| 26 | Skin colour (red) | 0.035 | +0.21 | Facial contrast (avg) | 0.025 | +0.17 |
+| 27 | Skin colour (blue) | 0.033 | +0.19 | Shape typicality (averageness) | 0.025 | +0.19 |
+| 28 | Eye asymmetry | 0.032 | +0.22 | Eye–skin luminance contrast | 0.024 | +0.17 |
+| 29 | Eyelid–brow distance ★ | 0.022 | -0.18 | Eye spacing / cheekbone (46% ideal) | 0.024 | +0.13 |
+| 30 | Canthus–alare slope (°) | 0.021 | +0.16 | Eye colour (red) | 0.023 | -0.18 |
+| 31 | Lower third — lower % | 0.019 | +0.18 | Shape axis: Cheekbone-to-jaw width | 0.023 | +0.17 |
+| 32 | Lower third — upper % | 0.018 | -0.18 | Midface height (36% ideal) | 0.021 | +0.18 |
+| 33 | Skin redness unevenness | 0.017 | +0.15 | Face height / width (golden) | 0.021 | +0.12 |
+| 34 | Lip–skin luminance contrast | 0.016 | +0.15 | Nose width / eye spacing | 0.014 | +0.12 |
+| 35 | Lip colour (green) | 0.015 | +0.12 | Skin redness unevenness | 0.008 | +0.13 |
+| 36 | Middle third % | 0.011 | +0.06 | Shape axis: Facial asymmetry | 0.007 | +0.13 |
+| 37 | Midface height (36% ideal) | 0.011 | -0.01 | Eyelid–brow / exposure ratio ★ | 0.006 | -0.09 |
+| 38 | Skin tone unevenness | 0.011 | +0.15 | Lip–skin luminance contrast | 0.006 | +0.12 |
+| 39 | Mouth / nose width | 0.008 | +0.05 | Skin colour (green) | 0.004 | +0.10 |
+| 40 | Shape axis: Lower-third balance | 0.008 | -0.13 | Middle third % | 0.001 | +0.11 |
+| 41 | Shape axis: Face width & nose proportion | 0.007 | +0.13 | Shape axis: Face width & jaw contour | 0.001 | +0.10 |
+| 42 | Facial symmetry (lower = better) | 0.007 | +0.12 | Lip–skin redness contrast | 0.001 | +0.09 |
+| 43 | Skin texture (Laplacian var.) | 0.004 | +0.03 | Nose width / face | 0.000 | -0.03 |
+| 44 | Nose width / eye spacing | 0.003 | -0.06 | Lip colour (red) | 0.000 | -0.03 |
+| 45 | Shape typicality (averageness) | 0.003 | +0.06 | Lip colour (blue) | 0.000 | -0.02 |
+| 46 | Skin blemish / spot level | 0.003 | +0.11 | Mouth / nose width | 0.000 | +0.05 |
+| 47 | Shape axis: Chin height & width-to-height | 0.002 | -0.09 | Eye colour (green) | 0.000 | -0.06 |
+| 48 | Eye–skin redness contrast | 0.002 | -0.09 | Skin colour (blue) | 0.000 | +0.02 |
+| 49 | Eye colour (red) | 0.002 | -0.06 | Eye–skin redness contrast | 0.000 | -0.03 |
+| 50 | Lip colour (blue) | 0.001 | +0.09 | Shape axis: Eye spacing & fifths | 0.000 | -0.07 |
+| 51 | Eye colour (green) | 0.000 | +0.04 | Skin colour (red) | 0.000 | +0.00 |
+| 52 | Eye colour (blue) | 0.000 | +0.03 | Skin blemish / spot level | 0.000 | +0.02 |
+| 53 | Eyelid–brow / exposure ratio ★ | 0.000 | +0.07 | Lip colour (green) | 0.000 | +0.02 |
+| 54 | Nose width / face | 0.000 | -0.05 | Eye colour (blue) | 0.000 | -0.04 |
+
+**8. Upper eyelid exposure and brow position.** Three candidate features, from
+MediaPipe landmarks 159→27 / 386→257 (lid margin → crease, *exposure*) and
+27→223 / 257→443 (crease → just below the brow, *eyelid–brow distance*), each
+averaged over both eyes and divided by the interpupillary distance, plus their
+ratio. Added to the shipped 51 features, all three together raise CV R² by
+**+0.006 ± 0.003 (female) and +0.010 ± 0.005 (male)**, better in 10/10 seeds for
+both. Alone, the three explain 6% (female) and 19% (male) of the variance. Less
+lid showing goes with higher ratings in both sexes (r = −0.25 / −0.40), inside
+both the Asian and the Caucasian faces. Reproduce with `run_eyelid_brow_test()`.
+
+Exposure and brow position can't be separated freely: in MediaPipe's mesh the
+lid-to-brow region scales as one unit, so the two distances are correlated at
+r = 0.91 (female) / 0.92 (male), and every brow landmark tried (223, 52,
+pupil-to-brow height) tracks exposure at r ≥ 0.80. "High exposure with a low
+brow" in absolute terms almost never occurs (≤ 5 faces of 2,750). So the grid
+below splits faces into exposure tertiles, then splits each tertile by brow
+distance *relative to that exposure*. Values are rating points vs. the sex's
+average: **adj.** = mean rating of the ~305 faces in the cell, corrected for
+ethnicity (rating minus its Asian/Caucasian group mean); **model** = what the
+full model (+ the three features) predicts when only these two are moved to the
+cell's values for every face, relative to mid/mid. Reproduce with
+`run_eyelid_brow_grid()`.
+
+| Exposure | Brow (for that exposure) | Female adj. | Female model | Male adj. | Male model |
+|---|---|---|---|---|---|
+| low | low | +0.22 | −0.08 | +0.38 | −0.34 |
+| low | mid | +0.34 | +0.00 | +0.73 | −0.04 |
+| low | high | +0.53 | +0.04 | +0.65 | +0.07 |
+| mid | low | −0.01 | −0.07 | +0.06 | −0.13 |
+| mid | mid | +0.20 | 0.00 | +0.23 | 0.00 |
+| mid | high | +0.09 | −0.00 | −0.19 | −0.01 |
+| high | low | −0.40 | −0.17 | −0.45 | −0.31 |
+| high | mid | −0.34 | −0.13 | −0.58 | −0.20 |
+| high | high | −0.61 | −0.17 | −0.83 | −0.21 |
+
+Exposure carries the weight: going from low to high exposure costs about 0.6–1.1
+(female) and 0.8–1.5 (male) points in the raw data. Brow position on top of
+that is a smaller, sex-specific effect. A linear model with an
+ethnicity control agrees: per standard deviation, exposure costs −0.81 (female)
+/ −0.61 (male) points (p < 10⁻¹⁷). At the same exposure, a higher brow *adds*
++0.47 for women (p ≈ 10⁻⁹), with a small negative interaction (−0.07, p < 0.001:
+the brow helps less when exposure is high). For men, the brow adds nothing
+beyond exposure (−0.08, p = 0.31). The model's own effects are much smaller than
+the raw differences because other features (eye openness, eye spacing, shape
+axes) already carry most of the same information. In the raw data, a brow set low
+for its exposure is never the best cell except for high-exposure men, where it
+is the least bad (−0.45 vs. −0.83 for a high brow).
+
 ## Model performance
 
 Per-sex models, 51 features, 5-fold CV, labels on a 1–10 scale (rescaled from SCUT's

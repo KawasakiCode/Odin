@@ -38,7 +38,7 @@ from Odin.Face_analysis.constants import (
     IMAGEPATH, SEX, MALE_BOOST_ANCHOR_SCORE, MALE_BOOST_ANCHOR_AMOUNT,
 )
 from Odin.Face_analysis.Ratios.calculate_ratios import (
-    bizygomatic_bigonial_ratio, canthal_tilt_final, eye_aspect_ratio,
+    bizygomatic_bigonial_ratio, canthal_tilt_final, eye_aspect_ratio, eyelid_brow_ratio,
     face_golden_ratio, face_height_bigonial_width, facial_fifths,
     frontal_jaw_contour_angle, fwhr, height_ratio_36, horizontal_thirds,
     lip_vermilion_ratio, lower_third_split, naso_oral_ratio,
@@ -97,6 +97,7 @@ def build_features(face_data, appearance):
     fifths = facial_fifths(face_data)
     lower = lower_third_split(face_data)
     ear = eye_aspect_ratio(face_data)
+    eb = eyelid_brow_ratio(face_data)
 
     features = {
         "symmetry": symmetry_score(face_data),
@@ -124,6 +125,9 @@ def build_features(face_data, appearance):
         "stomion_canthus_ratio": stomion_canthus_ratio(face_data),
         "ear_avg": ear["average"],
         "ear_asymmetry": ear["asymmetry"],
+        "upper_eyelid_exposure": eb["exposure"],
+        "eyelid_brow_distance": eb["brow_distance"],
+        "eyelid_brow_ratio": eb["ratio"],
     }
     # appearance_features already keys its output to the remaining feature
     # names (skin_texture, lips_r/g/b, eye_*, skin_*, *_contrast, ...).

@@ -23,6 +23,15 @@ def extract_face_data(landmarks):
             "right_eye_outer_corner": landmarks[263],
             "right_eye_inner_corner": landmarks[362],
 
+            # Upper eyelid / brow space. The crease points sit above the lid
+            # margin (159 / 386); the infrabrow points just above those, below
+            # the brow hairs. Mesh vertices placed by MediaPipe's face model
+            # rather than detected edges, so they follow the eye region's shape.
+            "left_upper_eyelid_crease": landmarks[27],
+            "left_infrabrow": landmarks[223],
+            "right_upper_eyelid_crease": landmarks[257],
+            "right_infrabrow": landmarks[443],
+
             #Left Pupil
             "left_pupil_center": landmarks[468],
 
