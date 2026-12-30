@@ -31,6 +31,7 @@ export interface ContribItem {
   contribution: number
   landmarks: number[]
   bar: RatioBar | null
+  level?: 'low' | 'mid' | 'high' | null   // vs. same-sex training faces, for unitless distances
   lines: number[][][]          // segments; each is a list of [x,y] points
   angles: RatioAngle[]         // angle arcs (for degree ratios)
   polygons: number[][][]       // skin/eye/lips outline polygons

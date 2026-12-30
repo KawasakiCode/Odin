@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { analyze, getLandmarker } from './api'
-import { fmtIdeal, fmtSigned, fmtValue, kindTag, statusText, toneOf } from './format'
+import { displayValue, fmtIdeal, fmtSigned, kindTag, statusText, toneOf } from './format'
 import { drawDots, drawFocus } from './overlay'
 import { SAMPLES } from './samples'
 import type { AnalyzeResult, Averageness, ContribItem } from './types'
@@ -163,7 +163,7 @@ export default function App() {
     if (!canvas) return
 
     const item = showLandmarks && hasGeometry(activeItem) ? activeItem : undefined
-    const value = item && item.value !== null ? fmtValue(item.key, item.value) : null
+    const value = item ? displayValue(item) : null
 
     const paint = (img: HTMLImageElement, t: number) => {
       if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) {
@@ -401,7 +401,7 @@ export default function App() {
                             <span className="rr-name">{r.label}</span>
                             {r.value !== null && (
                               <span className="rr-badge" data-tone={r.bar?.status}>
-                                {fmtValue(r.key, r.value)}
+                                {displayValue(r)}
                               </span>
                             )}
                           </div>

@@ -81,8 +81,8 @@ LABELS = {
     "ear_avg": "Eye aspect ratio (openness)",
     "ear_asymmetry": "Eye asymmetry",
     "upper_eyelid_exposure": "Upper eyelid exposure",
-    "eyelid_brow_distance": "Eyelid–brow distance",
-    "eyelid_brow_ratio": "Eyelid–brow / exposure ratio",
+    "eyelid_brow_distance": "Brow height (eyelid–brow distance)",
+    "eyelid_brow_ratio": "Brow-to-eyelid ratio",
     "skin_texture": "Skin texture (Laplacian var.)",
     "skin_a_std": "Skin redness unevenness",
     "skin_b_std": "Skin tone unevenness",
@@ -355,6 +355,23 @@ def ratio_lines(key, fd):
     return []
 
 
+# tertile cut points of the training faces (SCUT), per sex: below the
+# first = low, above the second = high. Shown instead of a number because the
+# distances are in pupil-distance units, which mean little on their own.
+LEVEL_CUTS = {   # (male, female)
+    "upper_eyelid_exposure": ((0.0921, 0.1076), (0.0958, 0.1092)),
+    "eyelid_brow_distance":  ((0.0459, 0.0557), (0.0479, 0.0558)),
+}
+
+
+def _level(key, value, sex):
+    cuts = LEVEL_CUTS.get(key)
+    if cuts is None or value is None or not math.isfinite(float(value)):
+        return None
+    lo, hi = cuts[0 if sex == "male" else 1]
+    return "low" if value < lo else "high" if value > hi else "mid"
+
+
 # Ratios whose measured quantity is an angle vs. horizontal — the UI draws an arc
 # + degree label between the measured line and a horizontal reference.
 ANGLE_RATIOS = {"canthal_average", "jaw_contour_jaw_slope",
@@ -595,6 +612,7 @@ async def analyze(file: UploadFile = File(...), sex: str = Form("male")):
         "contribution": round(float(c), 3),
         "landmarks": RATIO_LANDMARKS.get(k, []),
         "bar": _bar(k, feats.get(k), sex),
+        "level": _level(k, feats.get(k), sex),
         "lines": ratio_lines(k, face_data),
         "angles": ratio_angles(k, face_data, feats),
         "polygons": region_polygons(k, regions),
@@ -607,7 +625,7 @@ async def analyze(file: UploadFile = File(...), sex: str = Form("male")):
         total = sum(float(contribs.get(f"{prefix}_{ch}", 0.0)) for ch in "rgb")
         items.append({"key": f"{prefix}_color", "label": label, "value": None,
                       "ideal": None, "contribution": round(total, 3),
-                      "landmarks": [], "bar": None, "lines": [], "angles": [],
+                      "landmarks": [], "bar": None, "level": None, "lines": [], "angles": [],
                       "polygons": region_polygons(f"{prefix}_color", regions)})
 
     contrib_items = sorted(items, key=lambda d: abs(d["contribution"]),

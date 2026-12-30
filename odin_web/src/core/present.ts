@@ -39,8 +39,8 @@ const LABELS: Record<string, string> = {
   ear_avg: 'Eye aspect ratio (openness)',
   ear_asymmetry: 'Eye asymmetry',
   upper_eyelid_exposure: 'Upper eyelid exposure',
-  eyelid_brow_distance: 'Eyelid–brow distance',
-  eyelid_brow_ratio: 'Eyelid–brow / exposure ratio',
+  eyelid_brow_distance: 'Brow height (eyelid–brow distance)',
+  eyelid_brow_ratio: 'Brow-to-eyelid ratio',
   skin_texture: 'Skin texture (Laplacian var.)',
   skin_a_std: 'Skin redness unevenness',
   skin_b_std: 'Skin tone unevenness',
@@ -200,6 +200,21 @@ const REGION_MAP: Record<string, (keyof Regions)[]> = {
   lip_skin_luminance_contrast: ['lips', 'left_cheek', 'right_cheek'],
   lip_skin_redness_contrast: ['lips', 'left_cheek', 'right_cheek'],
   facial_contrast_avg: ['lips', 'left_iris', 'right_iris', 'left_cheek', 'right_cheek'],
+}
+
+// tertile cut points of the training faces (SCUT), per sex: below the
+// first = low, above the second = high. Shown instead of a number because the
+// distances are in pupil-distance units, which mean little on their own.
+const LEVEL_CUTS: Record<string, [[number, number], [number, number]]> = {   // [male, female]
+  upper_eyelid_exposure: [[0.0921, 0.1076], [0.0958, 0.1092]],
+  eyelid_brow_distance: [[0.0459, 0.0557], [0.0479, 0.0558]],
+}
+
+function level(key: string, value: number | undefined, sex: Sex): 'low' | 'mid' | 'high' | null {
+  const cuts = LEVEL_CUTS[key]
+  if (!cuts || value == null || !Number.isFinite(value)) return null
+  const [lo, hi] = cuts[sex === 'male' ? 0 : 1]
+  return value < lo ? 'low' : value > hi ? 'high' : 'mid'
 }
 
 const ANGLE_RATIOS = new Set(['canthal_average', 'jaw_contour_jaw_slope', 'jaw_contour_canthus_alare_slope'])
@@ -409,6 +424,7 @@ export function present(a: Analysis, model: OdinModel, sex: Sex, width: number, 
     contribution: round(a.contribs[k], 3),
     landmarks: RATIO_LANDMARKS[k] ?? [],
     bar: bar(k, f[k], sex),
+    level: level(k, f[k], sex),
     lines: ratioLines(k, a.faceData),
     angles: ratioAngles(k, a.faceData, f),
     polygons: regionPolygons(k, a.regions),
@@ -418,7 +434,7 @@ export function present(a: Analysis, model: OdinModel, sex: Sex, width: number, 
     const total = ['r', 'g', 'b'].reduce((s, c) => s + (a.contribs[`${prefix}_${c}`] ?? 0), 0)
     contribs.push({
       key: `${prefix}_color`, label: lab, value: null, ideal: null,
-      contribution: round(total, 3), landmarks: [], bar: null, lines: [], angles: [],
+      contribution: round(total, 3), landmarks: [], bar: null, level: null, lines: [], angles: [],
       polygons: regionPolygons(`${prefix}_color`, a.regions),
     })
   }

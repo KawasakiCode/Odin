@@ -34,15 +34,11 @@ const PERCENT = new Set([
 ])
 // deviation scores with no natural unit
 const PLAIN = new Set(['symmetry', 'ear_asymmetry'])
-// distances measured in pupil distances: x 63 mm (average adult IPD) ~ millimetres
-const IPD_MM = 63
-const MM = new Set(['upper_eyelid_exposure', 'eyelid_brow_distance'])
 
 export function fmtValue(key: string, v: number): string {
   if (ANGLE.has(key)) return `${v.toFixed(1)}°`
   if (PERCENT.has(key)) return `${(v * 100).toFixed(1)}%`
   if (PLAIN.has(key)) return v.toFixed(3)
-  if (MM.has(key)) return `${(v * IPD_MM).toFixed(1)}mm`
   return `${v.toFixed(2)}x`
 }
 
@@ -60,9 +56,15 @@ export function statusText(r: Pick<ContribItem, 'bar' | 'contribution'>): string
   return r.contribution >= 0 ? 'Raised the score' : 'Lowered the score'
 }
 
-/** Short tag for features that have no single measured value. */
+/** What to show for a feature's value: Low / Mid / High where it has a level, else the number. */
+export function displayValue(r: Pick<ContribItem, 'key' | 'value' | 'level'>): string | null {
+  if (r.level) return r.level[0].toUpperCase() + r.level.slice(1)
+  return r.value === null ? null : fmtValue(r.key, r.value)
+}
+
+/** Short tag for the caption card: the value, or what kind of feature it is. */
 export function kindTag(r: ContribItem): string | null {
-  if (r.value !== null) return fmtValue(r.key, r.value)
+  if (r.value !== null) return displayValue(r)
   if (r.polygons.length) return 'Sampled region'
   if (r.key.startsWith('shape_pls_') || r.key === 'averageness') return 'Shape axis'
   return null

@@ -172,12 +172,12 @@ function labelSpot(seg: Pt[], u: number): { x: number; y: number; align: CanvasT
   return { x: mx, y: my - 15 * u, align: 'center' }
 }
 
-/** "1.62x" / "6.3mm": the number, with a smaller unit, soft shadow, kept inside the photo. */
+/** "1.62x": the number, with a smaller unit, soft shadow, kept inside the photo. */
 function drawValue(
   ctx: CanvasRenderingContext2D, text: string, x: number, y: number, align: CanvasTextAlign,
   tone: Tone, u: number, alpha: number,
 ) {
-  const m = /^(.*?)(mm|[x°%]?)$/.exec(text)!
+  const m = /^(.*?)([x°%]?)$/.exec(text)!
   const [num, unit] = [m[1], m[2]]
   const big = `500 ${14 * u}px ${FONT}`
   const small = `500 ${10.5 * u}px ${FONT}`

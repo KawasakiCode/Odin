@@ -201,7 +201,7 @@ symmetric were rated higher in SCUT; I haven't investigated why.
 | 4 | Cheekbone / jaw taper | 0.196 | +0.46 | Facial fifths | 0.152 | -0.41 |
 | 5 | Facial fifths | 0.188 | -0.45 | Upper eyelid exposure ★ | 0.143 | -0.40 |
 | 6 | Lower third % | 0.146 | -0.40 | Inter-eye / eye width | 0.142 | -0.38 |
-| 7 | Lower / upper lip | 0.115 | +0.24 | Eyelid–brow distance ★ | 0.128 | -0.35 |
+| 7 | Lower / upper lip | 0.115 | +0.24 | Brow height (eyelid–brow distance) ★ | 0.128 | -0.35 |
 | 8 | Face height / jaw width | 0.114 | +0.32 | Jaw contour deviation (°) | 0.107 | -0.35 |
 | 9 | Shape axis: Nose–mouth spacing & lip fullness | 0.113 | +0.24 | Cheekbone / jaw taper | 0.102 | +0.34 |
 | 10 | Shape axis: Eye spacing & face width | 0.104 | +0.35 | Canthus–alare slope (°) | 0.089 | +0.32 |
@@ -223,7 +223,7 @@ symmetric were rated higher in SCUT; I haven't investigated why.
 | 26 | Skin colour (red) | 0.035 | +0.21 | Facial contrast (avg) | 0.025 | +0.17 |
 | 27 | Skin colour (blue) | 0.033 | +0.19 | Shape typicality (averageness) | 0.025 | +0.19 |
 | 28 | Eye asymmetry | 0.032 | +0.22 | Eye–skin luminance contrast | 0.024 | +0.17 |
-| 29 | Eyelid–brow distance ★ | 0.022 | -0.18 | Eye spacing / cheekbone (46% ideal) | 0.024 | +0.13 |
+| 29 | Brow height (eyelid–brow distance) ★ | 0.022 | -0.18 | Eye spacing / cheekbone (46% ideal) | 0.024 | +0.13 |
 | 30 | Canthus–alare slope (°) | 0.021 | +0.16 | Eye colour (red) | 0.023 | -0.18 |
 | 31 | Lower third — lower % | 0.019 | +0.18 | Shape axis: Cheekbone-to-jaw width | 0.023 | +0.17 |
 | 32 | Lower third — upper % | 0.018 | -0.18 | Midface height (36% ideal) | 0.021 | +0.18 |
@@ -231,7 +231,7 @@ symmetric were rated higher in SCUT; I haven't investigated why.
 | 34 | Lip–skin luminance contrast | 0.016 | +0.15 | Nose width / eye spacing | 0.014 | +0.12 |
 | 35 | Lip colour (green) | 0.015 | +0.12 | Skin redness unevenness | 0.008 | +0.13 |
 | 36 | Middle third % | 0.011 | +0.06 | Shape axis: Facial asymmetry | 0.007 | +0.13 |
-| 37 | Midface height (36% ideal) | 0.011 | -0.01 | Eyelid–brow / exposure ratio ★ | 0.006 | -0.09 |
+| 37 | Midface height (36% ideal) | 0.011 | -0.01 | Brow-to-eyelid ratio ★ | 0.006 | -0.09 |
 | 38 | Skin tone unevenness | 0.011 | +0.15 | Lip–skin luminance contrast | 0.006 | +0.12 |
 | 39 | Mouth / nose width | 0.008 | +0.05 | Skin colour (green) | 0.004 | +0.10 |
 | 40 | Shape axis: Lower-third balance | 0.008 | -0.13 | Middle third % | 0.001 | +0.11 |
@@ -247,7 +247,7 @@ symmetric were rated higher in SCUT; I haven't investigated why.
 | 50 | Lip colour (blue) | 0.001 | +0.09 | Shape axis: Eye spacing & fifths | 0.000 | -0.07 |
 | 51 | Eye colour (green) | 0.000 | +0.04 | Skin colour (red) | 0.000 | +0.00 |
 | 52 | Eye colour (blue) | 0.000 | +0.03 | Skin blemish / spot level | 0.000 | +0.02 |
-| 53 | Eyelid–brow / exposure ratio ★ | 0.000 | +0.07 | Lip colour (green) | 0.000 | +0.02 |
+| 53 | Brow-to-eyelid ratio ★ | 0.000 | +0.07 | Lip colour (green) | 0.000 | +0.02 |
 | 54 | Nose width / face | 0.000 | -0.05 | Eye colour (blue) | 0.000 | -0.04 |
 
 **8. Upper eyelid exposure and brow position.** Three features, now in the shipped
