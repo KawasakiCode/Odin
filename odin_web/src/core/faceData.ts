@@ -12,6 +12,8 @@ const POINTS: Record<string, number> = {
   left_eye_outer_corner: 33, left_eye_inner_corner: 133,
   right_upper_eyelid_center: 386, right_lower_eyelid_center: 374,
   right_eye_outer_corner: 263, right_eye_inner_corner: 362,
+  left_upper_eyelid_crease: 27, left_infrabrow: 223,
+  right_upper_eyelid_crease: 257, right_infrabrow: 443,
   left_pupil_center: 468, right_pupil_center: 473,
   left_eyebrow_upper_outer_point: 70, left_eyebrow_upper_inner_point: 107,
   left_eyebrow_lower_outer_point: 46, left_eyebrow_lower_inner_point: 55,

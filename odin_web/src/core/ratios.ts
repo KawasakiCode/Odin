@@ -153,3 +153,14 @@ export function eyeAspectRatio(fd: FaceData) {
     d2(fd.right_eye_outer_corner, fd.right_eye_inner_corner)
   return { average: (l + r) / 2, asymmetry: Math.abs(l - r) }
 }
+
+/** Upper lid margin -> crease (exposure) and crease -> infrabrow, each averaged
+ *  over both eyes and divided by the pupil distance, plus brow / exposure. */
+export function eyelidBrowRatio(fd: FaceData) {
+  const ipd = d2(fd.left_pupil_center, fd.right_pupil_center)
+  const exposure = (d2(fd.left_upper_eyelid_center, fd.left_upper_eyelid_crease) +
+    d2(fd.right_upper_eyelid_center, fd.right_upper_eyelid_crease)) / 2
+  const brow = (d2(fd.left_upper_eyelid_crease, fd.left_infrabrow) +
+    d2(fd.right_upper_eyelid_crease, fd.right_infrabrow)) / 2
+  return { exposure: exposure / ipd, brow_distance: brow / ipd, ratio: brow / exposure }
+}

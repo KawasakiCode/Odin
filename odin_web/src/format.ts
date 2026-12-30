@@ -34,11 +34,15 @@ const PERCENT = new Set([
 ])
 // deviation scores with no natural unit
 const PLAIN = new Set(['symmetry', 'ear_asymmetry'])
+// distances measured in pupil distances: x 63 mm (average adult IPD) ~ millimetres
+const IPD_MM = 63
+const MM = new Set(['upper_eyelid_exposure', 'eyelid_brow_distance'])
 
 export function fmtValue(key: string, v: number): string {
   if (ANGLE.has(key)) return `${v.toFixed(1)}°`
   if (PERCENT.has(key)) return `${(v * 100).toFixed(1)}%`
   if (PLAIN.has(key)) return v.toFixed(3)
+  if (MM.has(key)) return `${(v * IPD_MM).toFixed(1)}mm`
   return `${v.toFixed(2)}x`
 }
 

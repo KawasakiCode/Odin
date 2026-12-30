@@ -22,8 +22,8 @@ tested stage by stage against the Python reference:
 
 | Check | How | Result (36 SCUT faces, incl. 4 resized to 760×620) |
 |---|---|---|
-| Ported feature code + model | `npm run parity` (Node, using Python's own landmarks + pixels) | all 51 features, score and every SHAP value within 1e-6 (max score Δ 7.6e-7, from XGBoost's float32 sums) |
-| MediaPipe WASM vs. Python | `npm run parity:browser` (headless Chrome) | landmark drift 0.0007 px mean / 0.019 px max; 35/36 scores identical, one off by 0.027 |
+| Ported feature code + model | `npm run parity` (Node, using Python's own landmarks + pixels) | all 54 features and every SHAP value within 1e-6; score within 1.2e-6 (XGBoost sums its trees in float32, the port in float64) |
+| MediaPipe WASM vs. Python | `npm run parity:browser` (headless Chrome) | landmark drift 0.0007 px mean / 0.019 px max; 33/36 scores identical to 0.0005, worst off by 0.020 |
 | Real JPEG, end to end | `node scripts/smoke.mjs photo.jpg female` | same score as `python -m Odin.main` |
 
 CI can't use SCUT, so it runs the same checks on `parity/fixtures_ci/`: the

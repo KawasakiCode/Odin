@@ -38,6 +38,9 @@ const LABELS: Record<string, string> = {
   stomion_canthus_ratio: 'Stomion–menton / canthus',
   ear_avg: 'Eye aspect ratio (openness)',
   ear_asymmetry: 'Eye asymmetry',
+  upper_eyelid_exposure: 'Upper eyelid exposure',
+  eyelid_brow_distance: 'Eyelid–brow distance',
+  eyelid_brow_ratio: 'Eyelid–brow / exposure ratio',
   skin_texture: 'Skin texture (Laplacian var.)',
   skin_a_std: 'Skin redness unevenness',
   skin_b_std: 'Skin tone unevenness',
@@ -57,6 +60,7 @@ const GEOM_KEYS = [
   'naso_oral_ratio', 'face_golden_ratio', 'face_height_bigonial_width',
   'lip_vermilion_ratio', 'lower_third_upper_split', 'lower_third_lower_split',
   'stomion_canthus_ratio', 'ear_avg', 'ear_asymmetry',
+  'upper_eyelid_exposure', 'eyelid_brow_distance', 'eyelid_brow_ratio',
 ]
 const APPEARANCE_KEYS = [
   'skin_texture', 'skin_a_std', 'skin_b_std', 'skin_spot_burden',
@@ -92,6 +96,9 @@ const RATIO_LANDMARKS: Record<string, number[]> = {
   stomion_canthus_ratio: [13, 14, 152, 33, 263],
   ear_avg: [159, 145, 33, 133, 386, 374, 263, 362],
   ear_asymmetry: [159, 145, 33, 133, 386, 374, 263, 362],
+  upper_eyelid_exposure: [159, 27, 386, 257],
+  eyelid_brow_distance: [27, 223, 257, 443],
+  eyelid_brow_ratio: [159, 27, 223, 386, 257, 443],
 }
 
 // (male, female) display strings
@@ -121,6 +128,10 @@ const IDEALS: Record<string, [string, string]> = {
   stomion_canthus_ratio: ['0.618', '0.618'],
   ear_avg: ['0.20–0.25', '0.30–0.35'],
   ear_asymmetry: ['→ 0', '→ 0'],
+  // no established ideal: shown with their value, but no ideal-range bar
+  upper_eyelid_exposure: ['—', '—'],
+  eyelid_brow_distance: ['—', '—'],
+  eyelid_brow_ratio: ['—', '—'],
 }
 
 // (green_lo, green_hi, red_lo, red_hi) per sex [male, female]
@@ -294,6 +305,17 @@ function ratioLines(key: string, fd: FaceData): number[][][] {
         [P('left_eye_inner_corner'), P('left_eye_outer_corner')],
         [P('right_upper_eyelid_center'), P('right_lower_eyelid_center')],
         [P('right_eye_inner_corner'), P('right_eye_outer_corner')]]
+    case 'upper_eyelid_exposure':
+      return [[P('left_upper_eyelid_center'), P('left_upper_eyelid_crease')],
+        [P('right_upper_eyelid_center'), P('right_upper_eyelid_crease')]]
+    case 'eyelid_brow_distance':
+      return [[P('left_upper_eyelid_crease'), P('left_infrabrow')],
+        [P('right_upper_eyelid_crease'), P('right_infrabrow')]]
+    case 'eyelid_brow_ratio':
+      return [[P('left_upper_eyelid_center'), P('left_upper_eyelid_crease')],
+        [P('left_upper_eyelid_crease'), P('left_infrabrow')],
+        [P('right_upper_eyelid_center'), P('right_upper_eyelid_crease')],
+        [P('right_upper_eyelid_crease'), P('right_infrabrow')]]
     default:
       return []
   }

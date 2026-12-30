@@ -52,8 +52,8 @@ def plot_ceiling():
     labels = ["Hand-crafted\nfeatures\n(this project)",
               "Frozen FaceNet-512\nembedding + Ridge",
               "End-to-end CNN\n(SCUT benchmark)"]
-    male = [0.633, 0.749, 0.81]
-    female = [0.636, 0.759, 0.81]
+    male = [0.647, 0.749, 0.81]
+    female = [0.645, 0.759, 0.81]
     x = np.arange(len(labels)); w = 0.38
     fig, ax = plt.subplots(figsize=(8, 5))
     ax.bar(x - w/2, male, w, label="Male", color=NAVY)

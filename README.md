@@ -7,7 +7,7 @@
 
 An end-to-end ML study of **how much of a subjective human rating can be explained by
 named, hand-crafted facial features — and exactly where that breaks down.** Odin
-extracts 478 facial landmarks with MediaPipe, turns them into 51 interpretable
+extracts 478 facial landmarks with MediaPipe, turns them into 54 interpretable
 features (classical proportions, colour/texture, Procrustes shape), trains per-sex
 XGBoost regressors on the SCUT-FBP5500 dataset, and benchmarks the result against
 face embeddings and published deep CNNs. It ships with a React UI that explains every
@@ -31,12 +31,14 @@ FastAPI · React + TypeScript (Vite)
 
 | | Male R² | Female R² |
 |---|---|---|
-| **Odin — deployed, every feature named** | **0.633** | **0.636** |
+| **Odin — deployed, every feature named** | **0.647** | **0.645** |
 | Odin — + unnamed PLS shape axes | 0.657 | 0.666 |
 | Frozen FaceNet-512 embedding + Ridge | 0.749 | 0.759 |
 | End-to-end CNN (SCUT-FBP5500 benchmark, ResNeXt-50) | ≈ 0.81 | ≈ 0.81 |
 
-*5-fold cross-validation, 2,750 faces per sex, leakage-free (shape model refit per fold).*
+*5-fold cross-validation, 2,750 faces per sex, leakage-free (shape model refit per fold).
+The deployed row includes the eyelid/brow features (finding 8); the unnamed-axes row
+was measured before they were added, on the earlier 51 features.*
 
 - **Interpretable features hit a ceiling at ~0.63–0.66 R²**, and the *features* set it,
   not the model — bigger models and tuning never moved it. I measured the gap to the
@@ -186,8 +188,8 @@ average) are shown as 0. Reproduce with `run_solo_r2()` in
 
 Solo R² is not importance inside the full model: correlated features share
 signal, so a feature can explain a lot alone and add little on top of the rest
-(and vice versa). ★ = the three eyelid/brow candidates in finding 8, which are
-not in the shipped model yet. *Facial symmetry* is a deviation score (lower =
+(and vice versa). ★ = the three eyelid/brow features from finding 8, added to
+the shipped model. *Facial symmetry* is a deviation score (lower =
 more symmetric), so its positive r means faces scored as slightly *less*
 symmetric were rated higher in SCUT; I haven't investigated why.
 
@@ -248,11 +250,12 @@ symmetric were rated higher in SCUT; I haven't investigated why.
 | 53 | Eyelid–brow / exposure ratio ★ | 0.000 | +0.07 | Lip colour (green) | 0.000 | +0.02 |
 | 54 | Nose width / face | 0.000 | -0.05 | Eye colour (blue) | 0.000 | -0.04 |
 
-**8. Upper eyelid exposure and brow position.** Three candidate features, from
+**8. Upper eyelid exposure and brow position.** Three features, now in the shipped
+model, from
 MediaPipe landmarks 159→27 / 386→257 (lid margin → crease, *exposure*) and
 27→223 / 257→443 (crease → just below the brow, *eyelid–brow distance*), each
 averaged over both eyes and divided by the interpupillary distance, plus their
-ratio. Added to the shipped 51 features, all three together raise CV R² by
+ratio. Added to the previous 51 features, all three together raise CV R² by
 **+0.006 ± 0.003 (female) and +0.010 ± 0.005 (male)**, better in 10/10 seeds for
 both. Alone, the three explain 6% (female) and 19% (male) of the variance. Less
 lid showing goes with higher ratings in both sexes (r = −0.25 / −0.40), inside
@@ -298,13 +301,13 @@ is the least bad (−0.45 vs. −0.83 for a high brow).
 
 ## Model performance
 
-Per-sex models, 51 features, 5-fold CV, labels on a 1–10 scale (rescaled from SCUT's
+Per-sex models, 54 features, 5-fold CV, labels on a 1–10 scale (rescaled from SCUT's
 1–5):
 
 | Model | MAE | RMSE | R² |
 |-------|-----|------|-----|
-| Female | 0.742 | 0.968 | 0.636 ± 0.019 |
-| Male (raw XGBoost) | 0.655 | 0.884 | 0.633 ± 0.010 |
+| Female | 0.737 | 0.956 | 0.645 ± 0.019 |
+| Male (raw XGBoost) | 0.647 | 0.866 | 0.647 ± 0.022 |
 
 To compare with the deep-CNN SCUT literature (≈ 0.21 MAE on 1–5), divide MAE by
 2.25. The CNN reference is the official SCUT-FBP5500 benchmark (Liang et al., 2018):
@@ -417,7 +420,7 @@ Training needs the SCUT-FBP5500 dataset (not included) placed under
 cd odin_training
 python extract_landmarks.py   # one-time raw-landmark cache
 python data_scut.py           # feature extraction → training_data_scut.csv
-python train.py               # CV report + 51-feature bundles in models/
+python train.py               # CV report + 54-feature bundles in models/
 ```
 
 The FaceNet ceiling experiment (`facenet_cnn/`) additionally needs `deepface`.

@@ -18,6 +18,7 @@ export function buildFeatures(fd: FaceData, appearance: Record<string, number>):
   const fifths = R.facialFifths(fd)
   const lower = R.lowerThirdSplit(fd)
   const ear = R.eyeAspectRatio(fd)
+  const eb = R.eyelidBrowRatio(fd)
   return {
     symmetry: R.symmetryScore(fd),
     width_ratio_46: R.widthRatio46(fd),
@@ -44,6 +45,9 @@ export function buildFeatures(fd: FaceData, appearance: Record<string, number>):
     stomion_canthus_ratio: R.stomionCanthusRatio(fd),
     ear_avg: ear.average,
     ear_asymmetry: ear.asymmetry,
+    upper_eyelid_exposure: eb.exposure,
+    eyelid_brow_distance: eb.brow_distance,
+    eyelid_brow_ratio: eb.ratio,
     ...appearance,
   }
 }
