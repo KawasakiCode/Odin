@@ -15,7 +15,12 @@ const server = await preview({ preview: { port: 5198 }, logLevel: 'error' })
 const browser = await puppeteer.launch({
   executablePath: CHROME,
   headless: true,
-  args: process.env.CI ? ['--no-sandbox'] : [],   // GitHub's Linux runners
+  // GitHub's Linux runners have no GPU, and Chrome no longer falls back to
+  // software WebGL on its own (SwiftShader fallback was deprecated), so MediaPipe
+  // gets no WebGL context. These flags opt back in to SwiftShader.
+  args: process.env.CI
+    ? ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+    : [],
 })
 try {
   const page = await browser.newPage()
